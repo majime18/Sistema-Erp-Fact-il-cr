@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Servidor: 127.0.0.1
--- Tiempo de generación: 31-01-2026 a las 20:06:01
+-- Tiempo de generación: 01-02-2026 a las 06:42:21
 -- Versión del servidor: 10.4.32-MariaDB
 -- Versión de PHP: 8.0.30
 
@@ -42,6 +42,16 @@ CREATE TABLE `auditoria` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+--
+-- Volcado de datos para la tabla `auditoria`
+--
+
+INSERT INTO `auditoria` (`id`, `empresa_id`, `usuario_id`, `modulo`, `accion`, `tabla_nombre`, `registro_id`, `antes_json`, `despues_json`, `ip`, `user_agent`, `created_at`) VALUES
+(1, 1, NULL, 'DB', 'UPDATE', 'productos', 1, '{\"codigo\": \"1\", \"descripcion\": \"Vaso\", \"precio\": 200.00, \"costo\": 100.00}', '{\"codigo\": \"1\", \"descripcion\": \"Vaso1\", \"precio\": 200.00, \"costo\": 100.00}', NULL, 'TRIGGER', '2026-01-31 21:26:45'),
+(2, 1, NULL, 'DB', 'UPDATE', 'clientes', 1, '{\"nombre\": \"Marco Prueba\", \"estado\": \"ACTIVO\", \"limite_credito\": 0.00}', '{\"nombre\": \"Marco Prueba\", \"estado\": \"ACTIVO\", \"limite_credito\": 0.00}', NULL, 'TRIGGER', '2026-02-01 03:23:38'),
+(3, 1, NULL, 'DB', 'UPDATE', 'clientes', 1, '{\"nombre\": \"Marco Prueba\", \"estado\": \"ACTIVO\", \"limite_credito\": 0.00}', '{\"nombre\": \"Marco Prueba\", \"estado\": \"\", \"limite_credito\": 0.00}', NULL, 'TRIGGER', '2026-02-01 03:23:43'),
+(4, 1, NULL, 'DB', 'UPDATE', 'clientes', 1, '{\"nombre\": \"Marco Prueba\", \"estado\": \"\", \"limite_credito\": 0.00}', '{\"nombre\": \"Marco Prueba\", \"estado\": \"ACTIVO\", \"limite_credito\": 0.00}', NULL, 'TRIGGER', '2026-02-01 03:23:53');
+
 -- --------------------------------------------------------
 
 --
@@ -56,6 +66,15 @@ CREATE TABLE `bodegas` (
   `estado` tinyint(4) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Volcado de datos para la tabla `bodegas`
+--
+
+INSERT INTO `bodegas` (`id`, `empresa_id`, `sucursal_id`, `nombre`, `estado`, `created_at`) VALUES
+(1, 1, 1, 'Bodega Principal', 1, '2026-01-31 19:15:52'),
+(2, 1, 1, 'Sala / Tienda', 0, '2026-01-31 19:15:52'),
+(3, 1, 1, 'Prueba', 0, '2026-01-31 19:52:45');
 
 -- --------------------------------------------------------
 
@@ -84,7 +103,22 @@ CREATE TABLE `clientes` (
 --
 
 INSERT INTO `clientes` (`id`, `empresa_id`, `nombre`, `identificacion`, `email`, `telefono`, `direccion`, `tipo`, `limite_credito`, `plazo_dias`, `estado`, `created_at`, `updated_at`) VALUES
-(1, 1, 'Marco Prueba', NULL, NULL, NULL, NULL, 'CONTADO', 0.00, 0, 'ACTIVO', '2026-01-30 05:48:26', NULL);
+(1, 1, 'Marco Prueba', NULL, NULL, NULL, NULL, 'CONTADO', 0.00, 0, 'ACTIVO', '2026-01-30 05:48:26', '2026-02-01 03:23:53');
+
+--
+-- Disparadores `clientes`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_aud_clientes_upd` AFTER UPDATE ON `clientes` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,NEW.empresa_id,NULL,'DB','UPDATE','clientes',NEW.id,
+   JSON_OBJECT('nombre',OLD.nombre,'estado',OLD.estado,'limite_credito',OLD.limite_credito),
+   JSON_OBJECT('nombre',NEW.nombre,'estado',NEW.estado,'limite_credito',NEW.limite_credito),
+   NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -241,6 +275,21 @@ CREATE TABLE `cxc_abonos` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+--
+-- Disparadores `cxc_abonos`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_aud_cxc_abonos_ins` AFTER INSERT ON `cxc_abonos` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,NEW.empresa_id,NULL,'DB','INSERT','cxc_abonos',NEW.id,
+   NULL,
+   JSON_OBJECT('monto',NEW.monto_abono,'metodo',NEW.metodo_pago,'venta_id',NEW.venta_id),
+   NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
+
 -- --------------------------------------------------------
 
 --
@@ -254,11 +303,27 @@ CREATE TABLE `cxc_documentos` (
   `venta_id` bigint(20) DEFAULT NULL,
   `fe_id` bigint(20) DEFAULT NULL,
   `fecha` timestamp NOT NULL DEFAULT current_timestamp(),
+  `vencimiento` date DEFAULT NULL,
   `vence` date DEFAULT NULL,
   `total` decimal(18,2) NOT NULL,
   `saldo` decimal(18,2) NOT NULL,
   `estado` enum('PENDIENTE','PAGADO','VENCIDO') NOT NULL DEFAULT 'PENDIENTE'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Disparadores `cxc_documentos`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_aud_cxc_upd` AFTER UPDATE ON `cxc_documentos` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,NEW.empresa_id,NULL,'DB','UPDATE','cxc_documentos',NEW.id,
+   JSON_OBJECT('saldo',OLD.saldo,'estado',OLD.estado),
+   JSON_OBJECT('saldo',NEW.saldo,'estado',NEW.estado),
+   NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -303,6 +368,7 @@ CREATE TABLE `cxp_documentos` (
   `proveedor_id` int(11) NOT NULL,
   `compra_id` bigint(20) DEFAULT NULL,
   `fecha` timestamp NOT NULL DEFAULT current_timestamp(),
+  `vencimiento` date DEFAULT NULL,
   `vence` date DEFAULT NULL,
   `total` decimal(18,2) NOT NULL,
   `saldo` decimal(18,2) NOT NULL,
@@ -342,18 +408,33 @@ CREATE TABLE `empresas` (
   `email` varchar(120) DEFAULT NULL,
   `telefono` varchar(30) DEFAULT NULL,
   `direccion` text DEFAULT NULL,
+  `logo_blob` longblob DEFAULT NULL,
+  `logo_mime` varchar(60) DEFAULT NULL,
   `moneda_base` char(3) NOT NULL DEFAULT 'CRC',
   `estado` tinyint(4) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp()
+  `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp(),
+  `tipo_identificacion` enum('FISICA','JURIDICA','DIMEX','NITE') NOT NULL DEFAULT 'JURIDICA',
+  `identificacion` varchar(20) NOT NULL,
+  `email_fe` varchar(120) NOT NULL,
+  `provincia` varchar(2) NOT NULL,
+  `canton` varchar(2) NOT NULL,
+  `distrito` varchar(2) NOT NULL,
+  `barrio` varchar(2) NOT NULL,
+  `otras_senas` varchar(255) NOT NULL,
+  `atv_usuario` varchar(100) DEFAULT NULL,
+  `atv_password` varbinary(255) DEFAULT NULL,
+  `fe_ambiente` enum('SANDBOX','PRODUCCION') NOT NULL DEFAULT 'SANDBOX',
+  `cert_ruta` varchar(255) DEFAULT NULL,
+  `cert_password` varbinary(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Volcado de datos para la tabla `empresas`
 --
 
-INSERT INTO `empresas` (`id`, `nombre`, `cedula_juridica`, `nombre_comercial`, `actividad_economica`, `email`, `telefono`, `direccion`, `moneda_base`, `estado`, `created_at`, `updated_at`) VALUES
-(1, 'Empresa Demo FAC-IL-CR', '000000000', 'FAC-IL-CR DEMO', '0000', 'demo@facilcr.local', '0000-0000', NULL, 'CRC', 1, '2026-01-30 04:38:55', NULL);
+INSERT INTO `empresas` (`id`, `nombre`, `cedula_juridica`, `nombre_comercial`, `actividad_economica`, `email`, `telefono`, `direccion`, `logo_blob`, `logo_mime`, `moneda_base`, `estado`, `created_at`, `updated_at`, `tipo_identificacion`, `identificacion`, `email_fe`, `provincia`, `canton`, `distrito`, `barrio`, `otras_senas`, `atv_usuario`, `atv_password`, `fe_ambiente`, `cert_ruta`, `cert_password`) VALUES
+(1, 'Empresa Demo FAC-IL-CR', '000000000', 'FAC-IL-CR DEMO', '0000', 'demo@facilcr.local', '0000-0000', NULL, NULL, NULL, 'CRC', 1, '2026-01-30 04:38:55', NULL, 'JURIDICA', '', '', '', '', '', '', '', NULL, NULL, 'SANDBOX', NULL, NULL);
 
 -- --------------------------------------------------------
 
@@ -407,6 +488,30 @@ CREATE TABLE `inventario_existencias` (
   `updated_at` timestamp NULL DEFAULT NULL ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+--
+-- Volcado de datos para la tabla `inventario_existencias`
+--
+
+INSERT INTO `inventario_existencias` (`id`, `empresa_id`, `bodega_id`, `producto_id`, `existencia`, `stock_minimo`, `updated_at`) VALUES
+(1, 1, 1, 1, 100.000, 2.000, NULL),
+(2, 1, 2, 1, 2.000, 1.000, NULL),
+(7, 1, 1, 2, 87.000, 5.000, '2026-01-31 20:16:13');
+
+--
+-- Disparadores `inventario_existencias`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_aud_inv_exist_upd` AFTER UPDATE ON `inventario_existencias` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,NEW.empresa_id,NULL,'DB','UPDATE','inventario_existencias',NEW.id,
+   JSON_OBJECT('existencia',OLD.existencia,'stock_minimo',OLD.stock_minimo),
+   JSON_OBJECT('existencia',NEW.existencia,'stock_minimo',NEW.stock_minimo),
+   NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
+
 -- --------------------------------------------------------
 
 --
@@ -428,6 +533,30 @@ CREATE TABLE `inventario_movimientos` (
   `anulado` tinyint(4) NOT NULL DEFAULT 0,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Volcado de datos para la tabla `inventario_movimientos`
+--
+
+INSERT INTO `inventario_movimientos` (`id`, `empresa_id`, `bodega_id`, `producto_id`, `tipo`, `cantidad`, `costo_unitario`, `referencia_tipo`, `referencia_id`, `motivo`, `usuario_id`, `anulado`, `created_at`) VALUES
+(2, 1, 1, 2, 'ENTRADA', 100.000, 0.00, 'MANUAL', NULL, 'Compra', 1, 0, '2026-01-31 19:56:48'),
+(3, 1, 1, 2, 'SALIDA', 2.000, 0.00, 'VENTA', 5, 'VENTA #5', 1, 0, '2026-01-31 20:15:22'),
+(4, 1, 1, 2, 'SALIDA', 11.000, 0.00, 'VENTA', 6, 'VENTA #6', 1, 0, '2026-01-31 20:16:13');
+
+--
+-- Disparadores `inventario_movimientos`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_aud_inv_mov_ins` AFTER INSERT ON `inventario_movimientos` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,NEW.empresa_id,NULL,'DB','INSERT','inventario_movimientos',NEW.id,
+   NULL,
+   JSON_OBJECT('producto_id',NEW.producto_id,'tipo',NEW.tipo,'cantidad',NEW.cantidad,'motivo',NEW.motivo),
+   NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -501,7 +630,44 @@ CREATE TABLE `productos` (
 --
 
 INSERT INTO `productos` (`id`, `empresa_id`, `codigo`, `codigo_barras`, `descripcion`, `categoria`, `cabys`, `unidad`, `costo`, `margen`, `margen_minimo`, `precio`, `impuesto_id`, `estado`, `created_at`, `updated_at`, `stock_minimo`) VALUES
-(1, 1, '1', NULL, 'Vaso', NULL, NULL, NULL, 100.00, 100.000, 50.000, 200.00, NULL, 1, '2026-01-30 05:31:16', NULL, 100.000);
+(1, 1, '1', NULL, 'Vaso1', NULL, NULL, NULL, 100.00, 100.000, 50.000, 200.00, NULL, 1, '2026-01-30 05:31:16', '2026-01-31 21:26:45', 100.000),
+(2, 1, '3', '123123123', 'Aire', 'Electronico', NULL, 'Unid', 500.00, 10.000, 5.000, 505.00, NULL, 1, '2026-01-31 19:47:41', NULL, 0.000);
+
+--
+-- Disparadores `productos`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_aud_productos_del` AFTER DELETE ON `productos` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,OLD.empresa_id,NULL,'DB','DELETE','productos',OLD.id,
+   JSON_OBJECT('codigo',OLD.codigo,'descripcion',OLD.descripcion,'precio',OLD.precio,'costo',OLD.costo),
+   NULL,NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE TRIGGER `trg_aud_productos_ins` AFTER INSERT ON `productos` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  (empresa_id,usuario_id,modulo,accion,tabla_nombre,registro_id,antes_json,despues_json,ip,user_agent)
+  VALUES
+  (NEW.empresa_id,NULL,'DB','INSERT','productos',NEW.id,NULL,
+   JSON_OBJECT('codigo',NEW.codigo,'descripcion',NEW.descripcion,'precio',NEW.precio,'costo',NEW.costo),
+   NULL,'TRIGGER');
+END
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE TRIGGER `trg_aud_productos_upd` AFTER UPDATE ON `productos` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,NEW.empresa_id,NULL,'DB','UPDATE','productos',NEW.id,
+   JSON_OBJECT('codigo',OLD.codigo,'descripcion',OLD.descripcion,'precio',OLD.precio,'costo',OLD.costo),
+   JSON_OBJECT('codigo',NEW.codigo,'descripcion',NEW.descripcion,'precio',NEW.precio,'costo',NEW.costo),
+   NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -520,6 +686,13 @@ CREATE TABLE `proveedores` (
   `estado` tinyint(4) NOT NULL DEFAULT 1,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Volcado de datos para la tabla `proveedores`
+--
+
+INSERT INTO `proveedores` (`id`, `empresa_id`, `nombre`, `identificacion`, `email`, `telefono`, `direccion`, `estado`, `created_at`) VALUES
+(1, 1, 'Pruebas', '112490762', 'pruebas@gmail.com', '64520450', 'santa cruz', 1, '2026-02-01 01:18:47');
 
 -- --------------------------------------------------------
 
@@ -588,7 +761,8 @@ CREATE TABLE `tipos_cambio` (
 --
 
 INSERT INTO `tipos_cambio` (`id`, `fecha`, `moneda`, `compra`, `venta`, `fuente`, `created_at`) VALUES
-(1, '2026-01-31', 'USD', NULL, 1.00000, 'MANUAL', '2026-01-31 18:31:03');
+(1, '2026-01-31', 'USD', NULL, 1.00000, 'MANUAL', '2026-01-31 18:31:03'),
+(2, '2026-02-01', 'USD', NULL, 1.00000, 'MANUAL', '2026-02-01 05:33:32');
 
 -- --------------------------------------------------------
 
@@ -618,6 +792,21 @@ CREATE TABLE `usuarios` (
 INSERT INTO `usuarios` (`id`, `empresa_id`, `sucursal_id`, `rol_id`, `nombre`, `email`, `password`, `estado`, `intentos_fallidos`, `ultimo_login`, `created_at`, `updated_at`) VALUES
 (1, 1, 1, 1, 'Admin', 'admin@facilcr.local', '$2y$10$rXu4mr/4d/fyGvKZiAfleeF5K6jaXmD9tNX.oMXSQSkBh4B.4M.V.', 1, 0, '2026-01-31 18:35:03', '2026-01-30 04:38:55', '2026-01-31 18:35:03'),
 (3, 1, 1, 1, 'Admin', 'admin@sistemas.local', '$2y$10$0T6RZJ0wqjVdRj0VwM8bcuuQ2e8JQ0x9V7qO0M8W0bE0x9YQ0', 1, 2, NULL, '2026-01-30 04:53:02', '2026-01-30 04:56:57');
+
+--
+-- Disparadores `usuarios`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_aud_usuarios_upd` AFTER UPDATE ON `usuarios` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,NEW.empresa_id,NULL,'DB','UPDATE','usuarios',NEW.id,
+   JSON_OBJECT('nombre',OLD.nombre,'email',OLD.email,'estado',OLD.estado),
+   JSON_OBJECT('nombre',NEW.nombre,'email',NEW.email,'estado',NEW.estado),
+   NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -656,7 +845,34 @@ CREATE TABLE `ventas` (
 --
 
 INSERT INTO `ventas` (`id`, `empresa_id`, `sucursal_id`, `cliente_id`, `usuario_id`, `tipo`, `moneda`, `tipo_cambio`, `condicion_venta`, `plazo_credito`, `medio_pago`, `referencia_pago`, `fe_documento_id`, `facturada_at`, `estado`, `subtotal`, `descuento`, `impuesto_total`, `total`, `observaciones`, `anulado`, `created_at`, `updated_at`) VALUES
-(1, 1, 1, 1, 1, 'VENTA', 'CRC', 1.00000, 'CONTADO', NULL, 'EFECTIVO', NULL, NULL, NULL, 'ABIERTA', 200.00, 0.00, 0.00, 200.00, 'prueba', 0, '2026-01-30 05:49:31', NULL);
+(1, 1, 1, 1, 1, 'VENTA', 'CRC', 1.00000, 'CONTADO', NULL, 'EFECTIVO', NULL, NULL, NULL, 'ABIERTA', 300.00, 0.00, 0.00, 300.00, 'prueba', 0, '2026-01-30 05:49:31', NULL),
+(5, 1, 1, 1, 1, 'VENTA', 'CRC', 1.00000, 'CONTADO', 30, 'EFECTIVO', '', NULL, NULL, 'ABIERTA', 1010.00, 0.00, 131.30, 1141.30, '', 0, '2026-01-31 20:15:22', NULL),
+(6, 1, 1, 1, 1, 'VENTA', 'CRC', 1.00000, 'CONTADO', 30, 'EFECTIVO', '', NULL, NULL, 'ABIERTA', 5555.00, 0.00, 722.15, 6277.15, '', 0, '2026-01-31 20:16:13', NULL);
+
+--
+-- Disparadores `ventas`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_aud_ventas_del` AFTER DELETE ON `ventas` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,OLD.empresa_id,NULL,'DB','DELETE','ventas',OLD.id,
+   JSON_OBJECT('total',OLD.total,'estado',OLD.estado),
+   NULL,NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
+DELIMITER $$
+CREATE TRIGGER `trg_aud_ventas_upd` AFTER UPDATE ON `ventas` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,NEW.empresa_id,NULL,'DB','UPDATE','ventas',NEW.id,
+   JSON_OBJECT('estado',OLD.estado,'total',OLD.total),
+   JSON_OBJECT('estado',NEW.estado,'total',NEW.total),
+   NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
 
 -- --------------------------------------------------------
 
@@ -683,7 +899,24 @@ CREATE TABLE `ventas_detalle` (
 --
 
 INSERT INTO `ventas_detalle` (`id`, `venta_id`, `producto_id`, `descripcion`, `cabys`, `cantidad`, `precio_unitario`, `descuento`, `impuesto_monto`, `impuesto_pct`, `total_linea`) VALUES
-(1, 1, 1, 'Vaso', NULL, 1.000, 200.00, 0.00, 0.00, 0.00, 200.00);
+(1, 1, 1, 'Vaso', NULL, 1.000, 300.00, 0.00, 0.00, 0.00, 200.00),
+(2, 5, 2, 'Aire', NULL, 2.000, 505.00, 0.00, 131.30, 13.00, 1141.30),
+(3, 6, 2, 'Aire', NULL, 11.000, 505.00, 0.00, 722.15, 13.00, 6277.15);
+
+--
+-- Disparadores `ventas_detalle`
+--
+DELIMITER $$
+CREATE TRIGGER `trg_aud_ventas_det_ins` AFTER INSERT ON `ventas_detalle` FOR EACH ROW BEGIN
+  INSERT INTO auditoria
+  VALUES
+  (NULL,NULL,NULL,'DB','INSERT','ventas_detalle',NEW.id,
+   NULL,
+   JSON_OBJECT('venta_id',NEW.venta_id,'producto_id',NEW.producto_id,'cantidad',NEW.cantidad,'precio',NEW.precio_unitario),
+   NULL,'TRIGGER',NOW());
+END
+$$
+DELIMITER ;
 
 --
 -- Índices para tablas volcadas
@@ -794,10 +1027,11 @@ ALTER TABLE `cxc_abonos`
 --
 ALTER TABLE `cxc_documentos`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_cxc_empresa` (`empresa_id`),
   ADD KEY `fk_cxc_cli` (`cliente_id`),
   ADD KEY `fk_cxc_venta` (`venta_id`),
-  ADD KEY `fk_cxc_fe` (`fe_id`);
+  ADD KEY `fk_cxc_fe` (`fe_id`),
+  ADD KEY `idx_cxc_empresa_estado_vence` (`empresa_id`,`estado`,`vence`),
+  ADD KEY `idx_cxc_empresa_cliente_saldo` (`empresa_id`,`cliente_id`,`saldo`);
 
 --
 -- Indices de la tabla `cxc_pagos`
@@ -821,9 +1055,10 @@ ALTER TABLE `cxc_pagos_aplicaciones`
 --
 ALTER TABLE `cxp_documentos`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_cxp_empresa` (`empresa_id`),
   ADD KEY `fk_cxp_prov` (`proveedor_id`),
-  ADD KEY `fk_cxp_compra` (`compra_id`);
+  ADD KEY `fk_cxp_compra` (`compra_id`),
+  ADD KEY `idx_cxp_empresa_estado_vence` (`empresa_id`,`estado`,`vence`),
+  ADD KEY `idx_cxp_empresa_proveedor_saldo` (`empresa_id`,`proveedor_id`,`saldo`);
 
 --
 -- Indices de la tabla `cxp_pagos`
@@ -964,13 +1199,13 @@ ALTER TABLE `ventas_detalle`
 -- AUTO_INCREMENT de la tabla `auditoria`
 --
 ALTER TABLE `auditoria`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- AUTO_INCREMENT de la tabla `bodegas`
 --
 ALTER TABLE `bodegas`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT de la tabla `clientes`
@@ -1072,7 +1307,7 @@ ALTER TABLE `empresas`
 -- AUTO_INCREMENT de la tabla `fe_documentos`
 --
 ALTER TABLE `fe_documentos`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `impuestos`
@@ -1084,13 +1319,13 @@ ALTER TABLE `impuestos`
 -- AUTO_INCREMENT de la tabla `inventario_existencias`
 --
 ALTER TABLE `inventario_existencias`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
 
 --
 -- AUTO_INCREMENT de la tabla `inventario_movimientos`
 --
 ALTER TABLE `inventario_movimientos`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- AUTO_INCREMENT de la tabla `permisos`
@@ -1102,13 +1337,13 @@ ALTER TABLE `permisos`
 -- AUTO_INCREMENT de la tabla `productos`
 --
 ALTER TABLE `productos`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `proveedores`
 --
 ALTER TABLE `proveedores`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT de la tabla `roles`
@@ -1126,7 +1361,7 @@ ALTER TABLE `sucursales`
 -- AUTO_INCREMENT de la tabla `tipos_cambio`
 --
 ALTER TABLE `tipos_cambio`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT de la tabla `usuarios`
@@ -1138,13 +1373,13 @@ ALTER TABLE `usuarios`
 -- AUTO_INCREMENT de la tabla `ventas`
 --
 ALTER TABLE `ventas`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
 
 --
 -- AUTO_INCREMENT de la tabla `ventas_detalle`
 --
 ALTER TABLE `ventas_detalle`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- Restricciones para tablas volcadas
